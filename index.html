@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เต้ & ตั้ม คู่หูไซเบอร์ - Rank System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;700&family=Mitr:wght@300;400&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Kanit', sans-serif;
+            background-color: #0f172a;
+            overflow: hidden;
+            margin: 0;
+            user-select: none;
+        }
+        .anime-font {
+            font-family: 'Mitr', sans-serif;
+        }
+        .dialogue-box {
+            background: linear-gradient(180deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%);
+            border: 3px solid #6366f1;
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+            border-radius: 20px 0 20px 0;
+        }
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        .flash-red {
+            animation: flash 0.4s ease-in-out;
+        }
+        @keyframes flash {
+            0%, 100% { background-color: transparent; }
+            50% { background-color: rgba(239, 68, 68, 0.4); }
+        }
+        .btn-anime {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.2s;
+        }
+        .btn-anime:hover {
+            background: #6366f1;
+            border-color: #818cf8;
+            transform: scale(1.02);
+        }
+        .name-tag {
+            background: #6366f1;
+            clip-path: polygon(0 0, 90% 0, 100% 100%, 10% 100%);
+        }
+        #progress-bar {
+            transition: width 0.1s linear;
+        }
+        .rank-glow {
+            animation: rankPulse 2s infinite alternate;
+        }
+        @keyframes rankPulse {
+            from { text-shadow: 0 0 10px currentColor; opacity: 0.9; }
+            to { text-shadow: 0 0 30px currentColor; opacity: 1; }
+        }
+    </style>
+</head>
+<body class="h-screen flex items-center justify-center">
+
+    <div id="game-container" class="relative w-full max-w-5xl h-[650px] bg-black rounded-2xl shadow-2xl overflow-hidden border-4 border-indigo-900">
+        <div id="flash-overlay" class="absolute inset-0 pointer-events-none z-50"></div>
+
+        <!-- หน้าเริ่มเกม -->
+        <div id="start-screen" class="absolute inset-0 flex flex-col items-center justify-center bg-cover bg-center z-40" style="background-image: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.7)), url('https://images.unsplash.com/photo-1550745165-9bc0b252726f?q=80&w=1200');">
+            <div class="text-center p-10 bg-slate-900/60 backdrop-blur-xl rounded-3xl border border-white/10">
+                <h1 class="text-7xl font-bold text-white mb-2 anime-font italic tracking-tighter">เต้ & ตั้ม</h1>
+                <h2 class="text-3xl font-bold text-indigo-400 mb-8 anime-font">คู่หูไซเบอร์: ภารกิจกฎหมายคอมพิวเตอร์</h2>
+                <button onclick="startGame()" class="px-16 py-5 bg-indigo-600 hover:bg-indigo-500 text-white text-2xl font-bold rounded-full shadow-[0_0_30px_rgba(99,102,241,0.5)] transform transition hover:scale-110">เริ่มภารกิจ (Ranked Mode)</button>
+            </div>
+        </div>
+
+        <!-- หน้าเล่นเกม -->
+        <div id="game-ui" class="hidden absolute inset-0 flex flex-col justify-end bg-cover bg-center transition-all duration-1000">
+            <div class="absolute top-0 left-0 w-full h-2 bg-slate-800 z-50">
+                <div id="progress-bar" class="h-full bg-indigo-500 w-full shadow-[0_0_10px_#6366f1]"></div>
+            </div>
+
+            <div class="absolute top-8 left-8 flex space-x-4 z-30">
+                <div class="bg-slate-900/90 text-white px-6 py-2 rounded-xl border border-indigo-500/50 font-bold backdrop-blur-md">
+                    ข้อที่ <span id="level-num">1</span>/10
+                </div>
+                <div class="bg-slate-900/90 text-yellow-400 px-6 py-2 rounded-xl border border-yellow-500/50 font-bold backdrop-blur-md">
+                    คะแนน: <span id="score-num">0</span>
+                </div>
+            </div>
+
+            <div class="dialogue-box p-10 relative z-10 min-h-[300px]">
+                <div class="absolute top-[-35px] left-12">
+                    <div id="name-tag" class="name-tag text-white font-bold px-12 py-2 text-2xl shadow-xl">สถานการณ์</div>
+                </div>
+                
+                <p id="dialogue-text" class="text-white text-2xl mb-8 leading-relaxed anime-font min-h-[80px]">...</p>
+                
+                <div id="choices-container" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <button onclick="handleChoice(0)" class="btn-anime py-5 px-8 rounded-2xl text-left text-white font-medium flex items-center">
+                        <span class="bg-indigo-500 text-white w-10 h-10 rounded-xl flex items-center justify-center mr-5 shrink-0 font-black shadow-lg">ก</span>
+                        <span id="text-0" class="text-xl">...</span>
+                    </button>
+                    <button onclick="handleChoice(1)" class="btn-anime py-5 px-8 rounded-2xl text-left text-white font-medium flex items-center">
+                        <span class="bg-indigo-500 text-white w-10 h-10 rounded-xl flex items-center justify-center mr-5 shrink-0 font-black shadow-lg">ข</span>
+                        <span id="text-1" class="text-xl">...</span>
+                    </button>
+                </div>
+                
+                <div id="feedback-container" class="hidden flex flex-col items-center py-4">
+                    <p id="feedback-text" class="text-white font-bold text-2xl mb-6 text-center"></p>
+                    <button onclick="nextLevel()" class="bg-yellow-500 hover:bg-yellow-400 text-black px-20 py-4 rounded-full font-black text-xl shadow-2xl transition-transform active:scale-95">ไปต่อ ➔</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- หน้าสรุปผลลัพธ์ -->
+        <div id="end-screen" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-slate-950 z-50 p-10 text-center overflow-y-auto">
+            <h2 class="text-6xl font-black mb-6 anime-font italic text-indigo-400">สรุปการปฏิบัติการ</h2>
+            <p id="end-score-text" class="text-4xl text-white mb-6 font-black">คะแนนรวม: 0 / 100</p>
+            
+            <div class="bg-indigo-900/20 border-2 border-indigo-500/30 p-8 rounded-3xl w-full max-w-2xl mb-10 shadow-2xl backdrop-blur-xl">
+                <h3 id="rank-label" class="text-indigo-300 font-bold mb-2 text-xl tracking-widest uppercase">Rank ปัจจุบันของคุณคือ</h3>
+                <div id="rank-display" class="text-6xl font-black mb-4 rank-glow">LOADING...</div>
+                <p id="rank-desc" class="text-gray-200 text-lg leading-relaxed italic px-4">กำลังประเมินระดับความปลอดภัยทางไซเบอร์...</p>
+            </div>
+
+            <button onclick="location.reload()" class="px-16 py-5 bg-white text-black text-2xl font-black rounded-full hover:bg-indigo-100 transition-all shadow-2xl">RESTART MISSION</button>
+        </div>
+    </div>
+
+    <script>
+        const rawQuestions = [
+            {
+                npc: "สถานการณ์: ร้านอินเทอร์เน็ต", 
+                bg: "https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=1200",
+                dialogue: "เต้พบว่ามีคนลืมล็อกเอาต์เฟซบุ๊กทิ้งไว้ที่ร้านเน็ต เต้ควรทำอย่างไร?",
+                choices: [
+                    { text: "กดออกจากระบบให้เขาเพื่อความปลอดภัย", isCorrect: true },
+                    { text: "แอบเข้าไปดูข้อความส่วนตัวของเขา", isCorrect: false }
+                ],
+                law: "พ.ร.บ. คอมพิวเตอร์ มาตรา 7: การเข้าถึงข้อมูลคอมพิวเตอร์ผู้อื่นโดยมิชอบ"
+            },
+            {
+                npc: "สถานการณ์: กลุ่มแชทเพื่อน", 
+                bg: "https://images.unsplash.com/photo-1516251193007-45ef944ab0c6?q=80&w=1200",
+                dialogue: "มีคนส่งข่าวปลอมเรื่องภัยพิบัติที่ไม่มีจริงเพื่อความสนุก เต้ควรทำอย่างไร?",
+                choices: [
+                    { text: "ไม่แชร์ต่อและแจ้งให้คนส่งลบทิ้ง", isCorrect: true },
+                    { text: "แชร์ให้ทุกคนระวังตัวไว้ก่อน", isCorrect: false }
+                ],
+                law: "มาตรา 14(2): นำเข้าข้อมูลเท็จที่สร้างความตื่นตระหนกแก่ประชาชน"
+            },
+            {
+                npc: "สถานการณ์: การใช้รหัสผ่าน", 
+                bg: "https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=1200",
+                dialogue: "ตั้มเผลอเห็นรหัสผ่านไอดีเกมของเต้ ตั้มควรทำอย่างไร?",
+                choices: [
+                    { text: "เตือนให้เต้เปลี่ยนรหัสใหม่เพื่อความปลอดภัย", isCorrect: true },
+                    { text: "แอบเข้าไอดีเต้ไปดึงของหายากมาเป็นของตน", isCorrect: false }
+                ],
+                law: "มาตรา 5: การเข้าถึงระบบคอมพิวเตอร์ของผู้อื่นโดยไม่มีสิทธิ"
+            },
+            {
+                npc: "สถานการณ์: การตัดต่อรูปภาพ", 
+                bg: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=1200",
+                dialogue: "เพื่อนแชร์รูปตัดต่อที่ทำให้คนในห้องอับอาย เต้จะทำอย่างไร?",
+                choices: [
+                    { text: "ห้ามปรามเพื่อนและไม่สนับสนุน", isCorrect: true },
+                    { text: "หัวเราะและส่งสติกเกอร์ขำๆ ต่อ", isCorrect: false }
+                ],
+                law: "มาตรา 16: การตัดต่อภาพผู้อื่นให้เสียชื่อเสียงหรืออับอาย"
+            },
+            {
+                npc: "สถานการณ์: ความปลอดภัยของอีเมล", 
+                bg: "https://images.unsplash.com/photo-1614064641938-3bbee52942c7?q=80&w=1200",
+                dialogue: "ได้รับอีเมลแจ้งว่าคุณถูกรางวัล 1 ล้านบาท ให้กรอกรหัสผ่านเพื่อรับสิทธิ?",
+                choices: [
+                    { text: "ลบอีเมลทิ้งและระบุเป็นสแปม", isCorrect: true },
+                    { text: "รีบกรอกข้อมูลก่อนจะเสียสิทธิ", isCorrect: false }
+                ],
+                law: "Phishing: การหลอกลวงเพื่อเอาข้อมูลส่วนบุคคล"
+            },
+            {
+                npc: "สถานการณ์: โปรแกรมเถื่อน", 
+                bg: "https://images.unsplash.com/photo-1563986768609-322da13575f3?q=80&w=1200",
+                dialogue: "ตั้มชวนโหลดเกมเถื่อนที่บอกว่ามี 'โปรโกง' แถมมาด้วย?",
+                choices: [
+                    { text: "ไม่โหลด เพราะเสี่ยงต่อการติดมัลแวร์", isCorrect: true },
+                    { text: "โหลดเลย อยากได้โปรโกงมานานแล้ว", isCorrect: false }
+                ],
+                law: "มัลแวร์สามารถเข้าถึงและทำลายข้อมูลคอมพิวเตอร์ได้"
+            },
+            {
+                npc: "สถานการณ์: การคอมเมนต์", 
+                bg: "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?q=80&w=1200",
+                dialogue: "เจอคนโพสต์คลิปผิดพลาด เต้ควรคอมเมนต์อย่างไร?",
+                choices: [
+                    { text: "ติเพื่อก่อด้วยคำพูดที่สุภาพ", isCorrect: true },
+                    { text: "ใช้คำหยาบคายด่าทอเพื่อความสะใจ", isCorrect: false }
+                ],
+                law: "การหมิ่นประมาททางออนไลน์มีโทษตามกฎหมายอาญาและพ.ร.บ.คอมฯ"
+            },
+            {
+                npc: "สถานการณ์: การส่ง Spam", 
+                bg: "https://images.unsplash.com/photo-1557200134-90327ee9fafa?q=80&w=1200",
+                dialogue: "คนจ้างให้ตั้มส่งข้อความขายของไปหาคนอื่นแบบสุ่มๆ เยอะๆ?",
+                choices: [
+                    { text: "ปฏิเสธ เพราะเป็นการสร้างความรำคาญ", isCorrect: true },
+                    { text: "รับทำเพราะอยากได้เงินพิเศษ", isCorrect: false }
+                ],
+                law: "มาตรา 11: การส่งข้อมูลรบกวนผู้อื่นโดยไม่มีปุ่มปฏิเสธ (Spam)"
+            },
+            {
+                npc: "สถานการณ์: สิทธิผู้เสียชีวิต", 
+                bg: "https://images.unsplash.com/photo-1516216628859-9bccecab13ca?q=80&w=1200",
+                dialogue: "เต้เจอภาพอุบัติเหตุที่มีศพผู้เสียชีวิต เต้ควรทำอย่างไร?",
+                choices: [
+                    { text: "ไม่แชร์ภาพและให้เกียรติผู้ตาย", isCorrect: true },
+                    { text: "ถ่ายรูปและโพสต์ลงโซเชียลคนแรก", isCorrect: false }
+                ],
+                law: "มาตรา 16/1: การโพสต์ภาพผู้ตายที่ทำให้ญาติเสียชื่อเสียงหรืออับอาย"
+            },
+            {
+                npc: "สถานการณ์: การทำธุรกรรมออนไลน์", 
+                bg: "https://images.unsplash.com/photo-1563013544-824ae1b704d3?q=80&w=1200",
+                dialogue: "ตั้มจะซื้อของออนไลน์ขณะต่อ Wi-Fi สาธารณะที่ไม่มีรหัสผ่าน?",
+                choices: [
+                    { text: "เตือนให้ปิด Wi-Fi และใช้เน็ตส่วนตัวแทน", isCorrect: true },
+                    { text: "บอกให้รีบซื้อ จะได้ของไวๆ", isCorrect: false }
+                ],
+                law: "ความปลอดภัยของเครือข่ายมีผลต่อการดักจับข้อมูลทางการเงิน"
+            }
+        ];
+
+        let shuffledData = [];
+        let currentLevel = 0;
+        let score = 0;
+        let timerInterval = null;
+
+        function shuffle(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function startGame() {
+            shuffledData = shuffle([...rawQuestions]).slice(0, 10);
+            shuffledData.forEach(q => q.choices = shuffle([...q.choices]));
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-ui').classList.remove('hidden');
+            renderLevel();
+        }
+
+        function renderLevel() {
+            const data = shuffledData[currentLevel];
+            const gameUi = document.getElementById('game-ui');
+            gameUi.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), url('${data.bg}')`;
+
+            document.getElementById('dialogue-text').innerText = data.dialogue;
+            document.getElementById('text-0').innerText = data.choices[0].text;
+            document.getElementById('text-1').innerText = data.choices[1].text;
+            document.getElementById('level-num').innerText = currentLevel + 1;
+            document.getElementById('name-tag').innerText = data.npc;
+
+            document.getElementById('choices-container').classList.remove('hidden');
+            document.getElementById('feedback-container').classList.add('hidden');
+            
+            let timeLeft = 15;
+            const bar = document.getElementById('progress-bar');
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft -= 0.1;
+                bar.style.width = (timeLeft / 15) * 100 + "%";
+                if (timeLeft <= 0) handleChoice(-1);
+            }, 100);
+        }
+
+        function handleChoice(idx) {
+            clearInterval(timerInterval);
+            const data = shuffledData[currentLevel];
+            const fb = document.getElementById('feedback-text');
+            const flash = document.getElementById('flash-overlay');
+            
+            document.getElementById('choices-container').classList.add('hidden');
+            document.getElementById('feedback-container').classList.remove('hidden');
+
+            const correct = idx !== -1 && data.choices[idx].isCorrect;
+            if (correct) {
+                score += 10;
+                document.getElementById('score-num').innerText = score;
+                fb.innerHTML = `<span class="text-green-400">ถูกต้อง! ✅</span><br><span class="text-sm font-light text-gray-300">${data.law}</span>`;
+            } else {
+                flash.classList.add('flash-red');
+                document.getElementById('game-container').classList.add('shake');
+                setTimeout(() => {
+                    flash.classList.remove('flash-red');
+                    document.getElementById('game-container').classList.remove('shake');
+                }, 400);
+                fb.innerHTML = `<span class="text-red-400">${idx === -1 ? 'เวลาหมด!' : 'ผิดพลาด!'} ❌</span><br><span class="text-sm font-light text-gray-300">${data.law}</span>`;
+            }
+        }
+
+        function nextLevel() {
+            currentLevel++;
+            if (currentLevel < shuffledData.length) renderLevel();
+            else showResult();
+        }
+
+        function getRank(s) {
+            if (s >= 100) return { t: "Rank: CYBER GUARDIAN", c: "#a855f7", d: "คุณคือผู้พิทักษ์โลกไซเบอร์ระดับพระเจ้า!" };
+            if (s >= 80) return { t: "Rank: ELITE AGENT", c: "#3b82f6", d: "คุณเป็นเจ้าหน้าที่ระดับสูงที่รอบรู้กฎหมายอย่างดี" };
+            if (s >= 60) return { t: "Rank: SECURE USER", c: "#22c55e", d: "คุณสามารถใช้งานอินเทอร์เน็ตได้อย่างปลอดภัย" };
+            if (s >= 40) return { t: "Rank: ROOKIE", c: "#eab308", d: "มือใหม่หัดเล่น ต้องระมัดระวังการทำผิดกฎหมายเพิ่ม" };
+            return { t: "Rank: UNRANKED", c: "#ef4444", d: "อันตราย! คุณอาจกำลังทำผิดกฎหมายโดยไม่รู้ตัว" };
+        }
+
+        function showResult() {
+            document.getElementById('game-ui').classList.add('hidden');
+            document.getElementById('end-screen').classList.remove('hidden');
+            document.getElementById('end-score-text').innerText = `คะแนนรวม: ${score} / 100`;
+            
+            const r = getRank(score);
+            const disp = document.getElementById('rank-display');
+            disp.innerText = r.t;
+            disp.style.color = r.c;
+            document.getElementById('rank-desc').innerText = r.d;
+        }
+    </script>
+</body>
+</html>
